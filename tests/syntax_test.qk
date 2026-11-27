@@ -162,3 +162,14 @@ define test_highlighter_with_rules() -> void {
     inside: syntax.Token = hl.tokens(lines, 1)[0]
     test.assert_eq(inside.kind, "string")
 }
+// highlighter = "quirk": a config for Quirk files (a language server) keeps Quirk's colours.
+define test_quirk_highlighter_config() -> void {
+    c := syntax.parse_config("name = \"Quirk\"\nextensions = [\".qk\"]\nhighlighter = \"quirk\"\n[server]\ncommand = [\"quirk-ls\"]\n")
+    test.assert_eq(c.highlighter, "quirk")
+    test.assert_eq(c.server, ["quirk-ls"])
+    syntax.register(c)
+    test.assert_eq(syntax.for_file("a.qk").name, "Quirk")
+    test.assert_true(syntax.config_for("a.qk") == c)
+    syntax.clear()
+    test.assert_eq(syntax.parse_config("name = \"X\"\n").highlighter, "")
+}

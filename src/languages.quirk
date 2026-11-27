@@ -72,12 +72,16 @@ define config_for(path: String) -> LanguageConfig {
 }
 
 ---
-The Language for a file, by its extension: a registered config's, else
-Quirk for .qk / .quirk, else plain text.
+The Language for a file, by its extension: a registered config's (its
+rules, or the built-in Quirk one for `highlighter = "quirk"`), else Quirk
+for .qk / .quirk, else plain text.
 ---
 define for_file(path:String) -> Language {
     config := config_for(path)
-    if config != null { return RuleLanguage(config) }
+    if config != null {
+        if config.highlighter == "quirk" { return quirk() }
+        return RuleLanguage(config)
+    }
     if path.endswith(".qk") or path.endswith(".quirk") { return quirk() }
     return plain()
 }

@@ -22,7 +22,9 @@ struct Rule {
 A language described by a .toml file (see `parse_config`): its name, file
 extensions, comment marker, brackets, the pairs typed together, the words
 coloured as keywords/ constants / types, its `Rule`s and the command of
-its language server (empty: none).
+its language server (empty: none). `highlighter = "quirk"` colours it with
+the built-in Quirk tokenizer instead of rules (a config that gives Quirk
+files a language server).
 ---
 struct LanguageConfig {
     name: String
@@ -34,7 +36,8 @@ struct LanguageConfig {
     constants: Map
     types: Map
     rules: List
-    server: List    
+    server: List
+    highlighter: String
 }
 
 ---
@@ -101,5 +104,5 @@ define parse_config(text: String) -> LanguageConfig {
     return LanguageConfig(_cfg_str(m, "name"), _cfg_list(m, "extensions"), _cfg_str(m, "line_comment"),
                           _cfg_list(m, "brackets"), _cfg_list(m, "auto_close"),
                           _cfg_words(m, "keywords"), _cfg_words(m, "constants"), _cfg_words(m, "types"),
-                          rules, server)
+                          rules, server, _cfg_str(m, "highlighter"))
 }
