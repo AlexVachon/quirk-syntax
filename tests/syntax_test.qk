@@ -87,7 +87,8 @@ _PY := "name = \"Python\"\n" +
        "constants = \"True False None\"\n" +
        "[[rule]]\nkind = \"comment\"\nmatch = '#.*'\n" +
        "[[rule]]\nkind = \"string\"\nbegin = '\"\"\"'\nend = '\"\"\"'\n" +
-       "[server]\ncommand = [\"pyright-langserver\", \"--stdio\"]\n"
+       "[server]\ncommand = [\"pyright-langserver\", \"--stdio\"]\n" +
+       "[formatter]\ncommand = [\"black\", \"-q\", \"-\"]\n"
 
 define test_parse_config() -> void {
     c := syntax.parse_config(_PY)
@@ -103,6 +104,7 @@ define test_parse_config() -> void {
     test.assert_eq(r.kind, "string")
     test.assert_eq(r.begin, "\"\"\"")
     test.assert_eq(String(c.server[0]), "pyright-langserver")
+    test.assert_eq(c.formatter, ["black", "-q", "-"])
 }
 
 define test_parse_config_defaults() -> void {
@@ -111,6 +113,7 @@ define test_parse_config_defaults() -> void {
     test.assert_eq(c.extensions.length(), 0)
     test.assert_eq(c.rules.length(), 0)
     test.assert_eq(c.server.length(), 0)
+    test.assert_eq(c.formatter.length(), 0)
     test.assert_eq(c.keywords.length(), 0)
 }
 
