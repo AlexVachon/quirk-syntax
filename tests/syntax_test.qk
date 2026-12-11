@@ -68,6 +68,31 @@ define test_highlighter_redoes_only_what_changed() -> void {
     test.assert_eq(hl.tokens(lines, 99).length(), 0)
 }
 
+// Typing in a line: only it redone — the lines below kept while it ends as
+// it did; one that now opens a string: the lines below redone.
+define test_highlighter_line_changed() -> void {
+    lines := ["x := 1", "y := 2", "z := 3"]
+    hl := syntax.Highlighter(syntax.quirk())
+    kept := hl.tokens(lines, 2)
+    lines[0] = "x := 10"
+    hl.line_changed(0)
+    n: syntax.Token = hl.tokens(lines, 0)[2]
+    test.assert_eq(n.end - n.start, 2)
+    test.assert_true(hl.tokens(lines, 2) == kept)
+    lines[1] = "y := \"\"\""
+    hl.line_changed(1)
+    z: syntax.Token = hl.tokens(lines, 2)[0]
+    test.assert_eq(z.kind, "string")
+    test.assert_eq(hl.state_at(lines, 2), syntax.TRIPLE2)
+    // Two lines named: redone from the first.
+    lines[1] = "y := 2"
+    hl.line_changed(1)
+    lines[0] = "x := 1"
+    hl.line_changed(0)
+    z2: syntax.Token = hl.tokens(lines, 2)[0]
+    test.assert_eq(z2.kind, "plain")
+}
+
 define test_languages_and_themes() -> void {
     test.assert_eq(syntax.for_file("src/main.qk").name, "Quirk")
     test.assert_eq(syntax.for_file("lib.quirk").line_comment(), "//")

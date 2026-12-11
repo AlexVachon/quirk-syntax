@@ -8,17 +8,21 @@ from .language use { CODE, Language, LineTokens }
 A file's tokens, line by line, kept between edits. `tokens(lines, i)` gives
 line `i`'s (working out the lines above it the first time); after an edit,
 `changed(first_line)` — what's above stays, what's below is redone when
-it's asked for, and stops being redone where the line states agree again.
+it's asked for. `line_changed(i)` — one line's text changed, the lines
+still the same ones (typing in a line): only it is redone, and the lines
+below kept while it ends in the state it did (not in a string it now opens).
 ---
 struct Highlighter {
     lang: Language
     _starts: List        // the state each line starts in (as far as known)
     _cache: List         // LineTokens per line (null: not worked out)
+    _stale: Int          // the line line_changed() named, redone when asked for (-1: none)
 
     define __init(self, lang: Language) -> void {
         self.lang = lang
         self._starts = [CODE]
         self._cache = []
+        self._stale = -1
     }
 
     --- Line `i`'s tokens (`lines`: the file's lines, as Strings). ---
@@ -41,15 +45,46 @@ struct Highlighter {
         f := first < 0 ? 0 : first
         while self._cache.length() > f { self._cache.pop() }
         while self._starts.length() > f + 1 { self._starts.pop() }
+        if self._stale >= f { self._stale = -1 }
+    }
+
+    ---
+    Line `i`'s text changed, no line added or removed: it's redone when
+    asked for, the lines below kept unless it now ends in another state.
+    ---
+    define line_changed(self, i: Int) -> void {
+        if i < 0 { return }
+        if self._stale >= 0 and self._stale != i {
+            self.changed(self._stale < i ? self._stale : i)     // (two lines: from the first, as before)
+            return
+        }
+        if i < self._cache.length() { self._stale = i }
     }
 
     --- Everything changed (another file, another language). ---
     define reset(self) -> void {
         self._starts = [CODE]
         self._cache = []
+        self._stale = -1
+    }
+
+    // The line line_changed() named, redone; the lines below forgotten if it ends in another state.
+    define _settle(self, lines: List) -> void {
+        s := self._stale
+        self._stale = -1
+        if s < 0 or s >= self._cache.length() or s >= lines.length() { return }
+        line: String = lines[s]
+        lt := self.lang.tokenize(line, Int(self._starts[s]))
+        self._cache[s] = lt
+        if lt.state != Int(self._starts[s + 1]) {
+            while self._cache.length() > s + 1 { self._cache.pop() }
+            while self._starts.length() > s + 2 { self._starts.pop() }
+            self._starts[s + 1] = lt.state
+        }
     }
 
     define _fill(self, lines: List, upto: Int) -> void {
+        if self._stale >= 0 { self._settle(lines) }
         i := self._cache.length()
         while i <= upto {
             line: String = lines[i]
