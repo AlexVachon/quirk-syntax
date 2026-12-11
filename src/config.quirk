@@ -22,7 +22,10 @@ struct Rule {
 A language described by a .toml file (see `parse_config`): its name, file
 extensions, comment marker, brackets, the pairs typed together, the words
 coloured as keywords/ constants / types, its `Rule`s and the command of
-its language server (empty: none). `highlighter = "quirk"` colours it with
+its language server (empty: none). `interpreters`: the programs a file
+without an extension names on its first line (`#!/usr/bin/env bash`:
+"bash") — the file is this language's. `run`: the command that runs a
+file of it (its path last: `["bash"]`; empty: none). `highlighter = "quirk"` colours it with
 the built-in Quirk tokenizer instead of rules (a config that gives Quirk
 files a language server).
 ---
@@ -39,6 +42,8 @@ struct LanguageConfig {
     server: List
     highlighter: String
     formatter: List          // [formatter] command: run on a copy of the file (its path last), the formatted text on stdout
+    interpreters: List       // the #! programs of its files without an extension ("bash", "sh")
+    run: List                // [run] command: runs a file of it (its path last)
 }
 
 ---
@@ -85,6 +90,9 @@ Read a language config (.toml):
     command = ["pyright-langserver", "--stdio"]
     [formatter]
     command = ["black", "-q", "-"]   (the file's path goes last unless "-": the text on stdin)
+    interpreters = ["python3", "python"]   (before the tables: `#!/usr/bin/env python3` files)
+    [run]
+    command = ["python3"]            (the file's path goes last)
 Every key is optional.
 ---
 define parse_config(text: String) -> LanguageConfig {
@@ -111,8 +119,14 @@ define parse_config(text: String) -> LanguageConfig {
         formatter = _cfg_list(fm, "command")
     }
 
+    run := []
+    if m.has("run") {
+        rm2: Map = m["run"]
+        run = _cfg_list(rm2, "command")
+    }
+
     return LanguageConfig(_cfg_str(m, "name"), _cfg_list(m, "extensions"), _cfg_str(m, "line_comment"),
                           _cfg_list(m, "brackets"), _cfg_list(m, "auto_close"),
                           _cfg_words(m, "keywords"), _cfg_words(m, "constants"), _cfg_words(m, "types"),
-                          rules, server, _cfg_str(m, "highlighter"), formatter)
+                          rules, server, _cfg_str(m, "highlighter"), formatter, _cfg_list(m, "interpreters"), run)
 }

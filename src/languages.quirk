@@ -2,6 +2,7 @@
 
 from typing.primitives.string use { String }
 from typing.collections.list use { List }
+from typing.collections.map use { Map }
 
 use fs
 
@@ -11,6 +12,7 @@ from .language use { Language }
 from .quirk_language use { QuirkLanguage }
 
 _configs := []
+_first_lines: Map = {}       // path -> [its mtime, its first line] (config_for asks often)
 
 --- Quirk's language. ---
 define quirk() -> Language {
@@ -57,9 +59,12 @@ define load_dir(dir: String) -> List {
 }
 
 ---
-The registered config for `path`'s extension, or null.
+The registered config for `path`'s extension, or null. A file whose name
+has no extension: the config whose `interpreters` has the program its
+first line names (`#!/bin/bash`, `#!/usr/bin/env bash`) — `first_line`
+if given, else read from the file.
 ---
-define config_for(path: String) -> LanguageConfig {
+define config_for(path: String, first_line: String = "") -> LanguageConfig {
     for c in _configs {
         config: LanguageConfig = c
 
@@ -68,16 +73,70 @@ define config_for(path: String) -> LanguageConfig {
             if ext.length() > 0 and path.lower().endswith(ext.lower()) { return config }
         }
     }
+    if fs.basename(path).contains(".") { return null }
+    prog := interpreter(first_line != "" ? first_line : _first_line(path))
+    if prog == "" { return null }
+    for c in _configs {
+        config: LanguageConfig = c
+        for x in config.interpreters {
+            if String(x) == prog { return config }
+        }
+    }
     return null
+}
+
+---
+The program a `#!` line runs: "bash" for `#!/bin/bash` and for
+`#!/usr/bin/env bash` (`env -S bash -e` too); "" for another line.
+---
+define interpreter(line: String) -> String {
+    if not line.startswith("#!") { return "" }
+    words := []
+    for w in line.substring(2, line.length()).trim().split(" ") {
+        if String(w) != "" { words.append(String(w)) }
+    }
+    if words.length() == 0 { return "" }
+    prog := fs.basename(String(words[0]))
+    if prog != "env" { return prog }
+    for w in words[1:] {
+        s := String(w)
+        if not s.startswith("-") and not s.contains("=") { return fs.basename(s) }
+    }
+    return ""
+}
+
+// A file's first line ("" if it can't be read, or is past 1 MB: not a
+// script) — read again only when the file changed.
+define _first_line(path: String) -> String {
+    if path == "" or not fs.is_file(path) { return "" }
+    t := fs.mtime(path)
+    if _first_lines.has(path) {
+        got: List = _first_lines[path]
+        if Int(got[0]) == t { return String(got[1]) }
+    }
+    line := ""
+    if fs.size(path) <= 1000000 {
+        try {
+            text := fs.read_text(path)
+            cut := text.find("\n")
+            line = cut >= 0 ? text.substring(0, cut) : text
+            if line.endswith("\r") { line = line.substring(0, line.length() - 1) }
+        } catch (e: Exception) {
+            line = ""
+        }
+    }
+    _first_lines[path] = [t, line]
+    return line
 }
 
 ---
 The Language for a file, by its extension: a registered config's (its
 rules, or the built-in Quirk one for `highlighter = "quirk"`), else Quirk
-for .qk / .quirk, else plain text.
+for .qk / .quirk, else plain text. No extension: by its `#!` line
+(`first_line`, else the file's; see config_for).
 ---
-define for_file(path:String) -> Language {
-    config := config_for(path)
+define for_file(path:String, first_line: String = "") -> Language {
+    config := config_for(path, first_line)
     if config != null {
         if config.highlighter == "quirk" { return quirk() }
         return RuleLanguage(config)

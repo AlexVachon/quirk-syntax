@@ -1,5 +1,6 @@
 use syntax
 use test
+use fs
 
 // A line's tokens as "kind:text" pieces (spaces between tokens aren't tokens).
 define show(lang: syntax.Language, line: String, state: Int = 0) -> String {
@@ -200,4 +201,38 @@ define test_quirk_highlighter_config() -> void {
     test.assert_true(syntax.config_for("a.qk") == c)
     syntax.clear()
     test.assert_eq(syntax.parse_config("name = \"X\"\n").highlighter, "")
+}
+
+// A `#!` line's program: the path's last part, past `env` and its options.
+define test_interpreter() -> void {
+    test.assert_eq(syntax.interpreter("#!/bin/bash"), "bash")
+    test.assert_eq(syntax.interpreter("#!/usr/bin/env bash"), "bash")
+    test.assert_eq(syntax.interpreter("#! /usr/bin/env -S python3 -u"), "python3")
+    test.assert_eq(syntax.interpreter("#!/usr/bin/env FOO=1 sh"), "sh")
+    test.assert_eq(syntax.interpreter("echo hi"), "")
+    test.assert_eq(syntax.interpreter("#!"), "")
+}
+
+// A file without an extension: its language from its `#!` line (given, or
+// read from the file); a name with an extension isn't looked into.
+define test_config_by_interpreter() -> void {
+    c := syntax.parse_config("name = \"Shell\"\nextensions = [\".sh\"]\ninterpreters = [\"bash\", \"sh\"]\n[run]\ncommand = [\"bash\"]\n")
+    test.assert_eq(c.interpreters, ["bash", "sh"])
+    test.assert_eq(c.run, ["bash"])
+    test.assert_eq(syntax.parse_config("name = \"X\"\n").run.length(), 0)
+    syntax.register(c)
+    test.assert_true(syntax.config_for("x.sh") == c)
+    test.assert_true(syntax.config_for("deploy", "#!/usr/bin/env bash") == c)
+    test.assert_true(syntax.config_for("deploy", "#!/usr/bin/python3") == null)
+    test.assert_true(syntax.config_for("notes.txt", "#!/bin/sh") == null)
+    dir := fs.temp_dir()
+    p := fs.join(dir, "qide")
+    fs.write_text(p, "#!/bin/sh\r\necho hi\n")
+    test.assert_true(syntax.config_for(p) == c)
+    test.assert_eq(syntax.for_file(p).name, "Shell")
+    fs.write_text(fs.join(dir, "LICENSE"), "MIT\n")
+    test.assert_true(syntax.config_for(fs.join(dir, "LICENSE")) == null)
+    test.assert_eq(syntax.for_file(fs.join(dir, "LICENSE")).name, "Plain text")
+    fs.remove_tree(dir)
+    syntax.clear()
 }

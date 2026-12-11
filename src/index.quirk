@@ -25,7 +25,7 @@ for t in hl.tokens(lines, 1) {
 from .language use { CODE, DOC, TRIPLE2, TRIPLE1, RAW_TRIPLE2, RAW_TRIPLE1, Token, LineTokens, Language }
 from .config use { Rule, LanguageConfig }
 from .quirk_language use { QuirkLanguage }
-from .languages use { quirk, plain, for_file, register, load_dir, config_for, clear }
+from .languages use { quirk, plain, for_file, register, load_dir, config_for, clear, interpreter }
 from .highlighter use { Highlighter }
 from .theme use { Theme, dark, light }
 from .config use { Rule, LanguageConfig, parse_config }
